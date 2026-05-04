@@ -1,0 +1,26 @@
+{
+  "name": "AutoVoz — Llamadas por voz",
+  "short_name": "AutoVoz",
+  "description": "Llama por voz desde el coche",
+  "start_url": "/autovoz/",
+  "scope": "/autovoz/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080c14",
+  "theme_color": "#00d4ff",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#00d4ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AutoVoz">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>AutoVoz — Llamadas por voz</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #080c14;
+    --bg2: #0d1422;
+    --panel: #111a2e;
+    --accent: #00d4ff;
+    --accent2: #0088cc;
+    --danger: #ff3b5c;
+    --green: #00ff88;
+    --text: #c8dff5;
+    --dim: #4a6a8a;
+    --glow: 0 0 20px rgba(0,212,255,0.4);
+    --glow-sm: 0 0 10px rgba(0,212,255,0.25);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 16px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(0,212,255,0.15);
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 1.5rem;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    letter-spacing: 3px;
+  }
+
+  .logo span { color: #fff; }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: var(--dim);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .mic-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 0;
+  }
+
+  .mic-ring {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mic-ring::before, .mic-ring::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(0,212,255,0.2);
+    animation: ripple 3s infinite;
+  }
+  .mic-ring::before { width: 100%; height: 100%; animation-delay: 0s; }
+  .mic-ring::after  { width: 130%; height: 130%; animation-delay: 1s; opacity: 0.5; }
+
+  @keyframes ripple {
+    0% { transform: scale(0.9); opacity: 0.8; }
+    100% { transform: scale(1.1); opacity: 0; }
+  }
+
+  .mic-btn {
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: radial-gradient(circle at 40% 35%, #1a3a5c, #0a1628);
+    box-shadow: var(--glow), inset 0 1px 0 rgba(255,255,255,0.1);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.2s;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mic-btn:active, .mic-btn.listening {
+    background: radial-gradient(circle at 40% 35%, #00304a, #001525);
+    border-color: var(--green);
+    box-shadow: 0 0 30px rgba(0,255,136,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+    transform: scale(0.97);
+  }
+
+  .mic-btn.calling {
+    border-color: var(--green);
+    box-shadow: 0 0 30px rgba(0,255,136,0.6);
+    animation: calling-pulse 1s infinite;
+  }
+
+  @keyframes calling-pulse {
+    0%,100% { box-shadow: 0 0 20px rgba(0,255,136,0.4); }
+    50%      { box-shadow: 0 0 50px rgba(0,255,136,0.8); }
+  }
+
+  .mic-icon { font-size: 2.8rem; line-height: 1; }
+
+  .mic-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .mic-btn.listening .mic-label { color: var(--green); }
+
+  .voice-display {
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.12);
+    border-radius: 12px;
+    padding: 16px 20px;
+    min-height: 70px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .voice-display::before {
+    content: 'COMANDO';
+    position: absolute;
+    top: 8px; right: 14px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 2px;
+    color: var(--dim);
+  }
+
+  .voice-text {
+    font-size: 1.2rem;
+    font-weight: 300;
+    color: #fff;
+    min-height: 32px;
+  }
+
+  .voice-hint { font-size: 0.75rem; color: var(--dim); font-style: italic; }
+
+  .wave-bars {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 24px;
+  }
+
+  .wave-bar {
+    width: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+    animation: wave 0.8s ease-in-out infinite;
+    transform-origin: bottom;
+  }
+
+  .wave-bar:nth-child(1) { animation-delay: 0.0s; height: 8px; }
+  .wave-bar:nth-child(2) { animation-delay: 0.1s; height: 16px; }
+  .wave-bar:nth-child(3) { animation-delay: 0.2s; height: 20px; }
+  .wave-bar:nth-child(4) { animation-delay: 0.3s; height: 14px; }
+  .wave-bar:nth-child(5) { animation-delay: 0.4s; height: 20px; }
+  .wave-bar:nth-child(6) { animation-delay: 0.5s; height: 12px; }
+  .wave-bar:nth-child(7) { animation-delay: 0.6s; height: 18px; }
+
+  @keyframes wave {
+    0%,100% { transform: scaleY(0.4); }
+    50%      { transform: scaleY(1); }
+  }
+
+  .wave-bars.hidden { display: none; }
+
+  .section-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(0,212,255,0.08);
+  }
+
+  .contacts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 10px;
+  }
+
+  .contact-card {
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.1);
+    border-radius: 10px;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .contact-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,212,255,0.05), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .contact-card:active::after { opacity: 1; }
+  .contact-card:active { transform: scale(0.97); border-color: var(--accent); }
+
+  .contact-avatar {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent2), #003355);
+    border: 1px solid rgba(0,212,255,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: 'Orbitron', monospace;
+  }
+
+  .contact-name { font-size: 0.8rem; font-weight: 500; text-align: center; color: #ddeeff; }
+  .contact-phone { font-size: 0.65rem; color: var(--dim); text-align: center; }
+
+  .call-icon-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(0,255,136,0.1);
+    border: 1px solid rgba(0,255,136,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .call-icon-btn:active { background: rgba(0,255,136,0.25); transform: scale(0.9); }
+
+  .add-contact-section {
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.1);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .input-row { display: flex; gap: 8px; }
+
+  .inp {
+    flex: 1;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #fff;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .inp:focus { border-color: var(--accent); box-shadow: var(--glow-sm); }
+  .inp::placeholder { color: var(--dim); }
+
+  .btn {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent2), #005588);
+    color: #fff;
+    border: 1px solid var(--accent);
+    box-shadow: var(--glow-sm);
+  }
+
+  .btn-primary:active { transform: scale(0.97); }
+
+  .call-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,5,15,0.97);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+  }
+
+  .call-overlay.active { display: flex; }
+
+  .call-avatar-big {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #003355, #001525);
+    border: 3px solid var(--green);
+    box-shadow: 0 0 40px rgba(0,255,136,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.8rem;
+    font-family: 'Orbitron', monospace;
+    color: var(--green);
+    animation: calling-pulse 1s infinite;
+  }
+
+  .call-name { font-family: 'Orbitron', monospace; font-size: 1.8rem; font-weight: 700; color: #fff; text-align: center; }
+  .call-number { font-size: 1rem; color: var(--dim); letter-spacing: 3px; }
+  .call-status { font-size: 0.8rem; color: var(--green); letter-spacing: 3px; font-family: 'Orbitron', monospace; text-transform: uppercase; }
+
+  .hangup-btn {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #cc0022, #880011);
+    border: 2px solid var(--danger);
+    box-shadow: 0 0 30px rgba(255,59,92,0.5);
+    font-size: 2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s;
+    margin-top: 20px;
+  }
+
+  .hangup-btn:active { transform: scale(0.9); }
+
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 10px;
+    padding: 12px 24px;
+    font-size: 0.85rem;
+    color: var(--text);
+    z-index: 200;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    max-width: 80vw;
+    text-align: center;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Install banner */
+  .install-banner {
+    background: linear-gradient(135deg, rgba(0,212,255,0.1), rgba(0,136,204,0.05));
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .install-banner.hidden { display: none; }
+
+  .install-text { font-size: 0.82rem; color: var(--text); line-height: 1.4; }
+  .install-text strong { color: var(--accent); display: block; margin-bottom: 2px; font-family: 'Orbitron', monospace; font-size: 0.7rem; letter-spacing: 1px; }
+
+  .btn-install {
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    background: rgba(0,212,255,0.15);
+    color: var(--accent);
+    font-family: 'Orbitron', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .btn-install:active { background: rgba(0,212,255,0.3); }
+
+  .commands-box {
+    background: var(--panel);
+    border: 1px solid rgba(0,212,255,0.1);
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+
+  .cmd-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+
+  .cmd-item { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; }
+
+  .cmd-key {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem;
+    color: var(--accent);
+    white-space: nowrap;
+    min-width: 160px;
+    text-align: center;
+  }
+
+  .cmd-desc { color: var(--dim); }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+  @media (max-width: 480px) {
+    .logo { font-size: 1.1rem; }
+    .contacts-grid { grid-template-columns: repeat(2, 1fr); }
+    .mic-ring { width: 150px; height: 150px; }
+    .mic-btn { width: 110px; height: 110px; }
+    .mic-icon { font-size: 2.2rem; }
+    .input-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header>
+    <div class="logo">AUTO<span>VOZ</span></div>
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Listo</span>
+    </div>
+  </header>
+
+  <!-- Install PWA banner -->
+  <div class="install-banner hidden" id="installBanner">
+    <div class="install-text">
+      <strong>📲 Instalar como App</strong>
+      Instala AutoVoz en tu tablet para usarla sin navegador
+    </div>
+    <button class="btn-install" id="installBtn">Instalar</button>
+  </div>
+
+  <div class="mic-section">
+    <div class="mic-ring">
+      <button class="mic-btn" id="micBtn" onclick="toggleListen()">
+        <div class="mic-icon">🎙️</div>
+        <div class="mic-label" id="micLabel">Pulsar</div>
+      </button>
+    </div>
+  </div>
+
+  <div class="voice-display">
+    <div class="wave-bars hidden" id="waveBars">
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+    </div>
+    <div class="voice-text" id="voiceText">Pulsa el micrófono y habla...</div>
+    <div class="voice-hint" id="voiceHint">Di "llama a [nombre]" o "llama al [número]"</div>
+  </div>
+
+  <div class="commands-box">
+    <div class="section-title">Comandos de voz</div>
+    <div class="cmd-list">
+      <div class="cmd-item">
+        <span class="cmd-key">llama a [nombre]</span>
+        <span class="cmd-desc">Llama a un contacto</span>
+      </div>
+      <div class="cmd-item">
+        <span class="cmd-key">llama al [número]</span>
+        <span class="cmd-desc">Marca un número directo</span>
+      </div>
+      <div class="cmd-item">
+        <span class="cmd-key">llama a casa / trabajo</span>
+        <span class="cmd-desc">Alias de contacto</span>
+      </div>
+      <div class="cmd-item">
+        <span class="cmd-key">colgar / cancelar</span>
+        <span class="cmd-desc">Cuelga la llamada activa</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title" style="margin-bottom:12px">Contactos rápidos</div>
+    <div class="contacts-grid" id="contactsGrid"></div>
+  </div>
+
+  <div class="add-contact-section">
+    <div class="section-title">Añadir contacto</div>
+    <div class="input-row">
+      <input class="inp" id="newName" placeholder="Nombre" type="text">
+      <input class="inp" id="newPhone" placeholder="Teléfono" type="tel">
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end">
+      <button class="btn btn-primary" onclick="addContact()">+ Añadir</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Call overlay -->
+<div class="call-overlay" id="callOverlay">
+  <div class="call-avatar-big" id="callAvatar">?</div>
+  <div class="call-name" id="callName">—</div>
+  <div class="call-number" id="callNumber">—</div>
+  <div class="call-status" id="callStatus">Llamando...</div>
+  <button class="hangup-btn" onclick="hangup()">📵</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── PWA: Service Worker ──────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => console.log('SW registrado'))
+    .catch(e => console.warn('SW error:', e));
+}
+
+// ─── PWA: Install prompt ──────────────────────────────────────────────────────
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').classList.remove('hidden');
+});
+
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') {
+    document.getElementById('installBanner').classList.add('hidden');
+    showToast('✅ AutoVoz instalada correctamente');
+  }
+  deferredPrompt = null;
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBanner').classList.add('hidden');
+});
+
+// ─── Data ────────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'autovoz_contacts';
+
+let contacts = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || [
+  { name: 'María',   phone: '612345678', alias: ['maria', 'mamá', 'mama'] },
+  { name: 'Carlos',  phone: '623456789', alias: ['carlos', 'papá', 'papa'] },
+  { name: 'Casa',    phone: '911234567', alias: ['casa', 'hogar'] },
+  { name: 'Trabajo', phone: '934567890', alias: ['trabajo', 'oficina', 'curro'] },
+];
+
+function saveContacts() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(contacts));
+}
+
+// ─── Speech Recognition ───────────────────────────────────────────────────────
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let isListening = false;
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = 'es-ES';
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 3;
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('micBtn').classList.add('listening');
+    document.getElementById('micLabel').textContent = 'Escucho...';
+    document.getElementById('waveBars').classList.remove('hidden');
+    document.getElementById('voiceText').textContent = '...';
+    document.getElementById('voiceHint').textContent = 'Habla ahora';
+    setStatus('Escuchando', true);
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t;
+      else interim += t;
+    }
+    document.getElementById('voiceText').textContent = (final || interim).trim();
+    if (final) processCommand(final.trim().toLowerCase());
+  };
+
+  recognition.onerror = (e) => {
+    stopListening();
+    if (e.error === 'not-allowed') {
+      showToast('⚠️ Permiso de micrófono denegado. Actívalo en Chrome.');
+    } else if (e.error !== 'no-speech') {
+      showToast('Error: ' + e.error);
+    }
+  };
+
+  recognition.onend = () => stopListening();
+} else {
+  document.getElementById('voiceText').textContent = 'Tu navegador no soporta reconocimiento de voz';
+  document.getElementById('voiceHint').textContent = 'Usa Chrome en Android';
+}
+
+function toggleListen() {
+  if (!recognition) { showToast('Reconocimiento de voz no disponible'); return; }
+  if (isListening) { recognition.stop(); }
+  else { try { recognition.start(); } catch(e) {} }
+}
+
+function stopListening() {
+  isListening = false;
+  document.getElementById('micBtn').classList.remove('listening');
+  document.getElementById('micLabel').textContent = 'Pulsar';
+  document.getElementById('waveBars').classList.add('hidden');
+  document.getElementById('voiceHint').textContent = 'Di "llama a [nombre]" o "llama al [número]"';
+  setStatus('Listo');
+}
+
+// ─── Command Parser ───────────────────────────────────────────────────────────
+function processCommand(cmd) {
+  document.getElementById('voiceText').textContent = cmd;
+
+  if (/colgar|cancelar|cortar|fin/.test(cmd)) { hangup(); return; }
+
+  const numMatch = cmd.match(/llama(?:r)? al?\s+([\d\s\+]+)/);
+  if (numMatch) {
+    const num = numMatch[1].replace(/\s/g, '');
+    startCall({ name: num, phone: num, alias: [] });
+    return;
+  }
+
+  const nameMatch = cmd.match(/llama(?:r)? a\s+(.+)/);
+  if (nameMatch) {
+    const target = nameMatch[1].trim();
+    const found = findContact(target);
+    if (found) {
+      startCall(found);
+    } else {
+      showToast(`No encontré a "${target}"`);
+      speak(`No tengo el contacto ${target}`);
+    }
+    return;
+  }
+
+  showToast('No entendí el comando. Prueba: "llama a María"');
+}
+
+function findContact(target) {
+  const t = target.toLowerCase().trim();
+  return contacts.find(c =>
+    c.name.toLowerCase() === t ||
+    c.alias.some(a => a === t || t.includes(a))
+  ) || null;
+}
+
+// ─── Calling ──────────────────────────────────────────────────────────────────
+let activeCall = null;
+let callTimer = null;
+
+function startCall(contact) {
+  activeCall = contact;
+  const initials = contact.name.replace(/[^A-ZÁÉÍÓÚÑ]/gi, '').slice(0,2).toUpperCase() || '?';
+  document.getElementById('callAvatar').textContent = initials;
+  document.getElementById('callName').textContent = contact.name;
+  document.getElementById('callNumber').textContent = contact.phone;
+  document.getElementById('callStatus').textContent = 'Llamando...';
+  document.getElementById('callOverlay').classList.add('active');
+  document.getElementById('micBtn').classList.add('calling');
+  speak(`Llamando a ${contact.name}`);
+  const tel = document.createElement('a');
+  tel.href = 'tel:' + contact.phone;
+  tel.click();
+  callTimer = setTimeout(() => {
+    if (activeCall) document.getElementById('callStatus').textContent = 'En llamada';
+  }, 3000);
+}
+
+function hangup() {
+  if (!activeCall) return;
+  clearTimeout(callTimer);
+  activeCall = null;
+  document.getElementById('callOverlay').classList.remove('active');
+  document.getElementById('micBtn').classList.remove('calling');
+  speak('Llamada finalizada');
+  showToast('Llamada finalizada');
+}
+
+function callContact(idx) { startCall(contacts[idx]); }
+
+// ─── Contacts UI ─────────────────────────────────────────────────────────────
+function renderContacts() {
+  const grid = document.getElementById('contactsGrid');
+  grid.innerHTML = contacts.map((c, i) => `
+    <div class="contact-card">
+      <div class="contact-avatar">${c.name.slice(0,2).toUpperCase()}</div>
+      <div class="contact-name">${c.name}</div>
+      <div class="contact-phone">${c.phone}</div>
+      <div class="call-icon-btn" onclick="callContact(${i})">📞</div>
+    </div>
+  `).join('');
+}
+
+function addContact() {
+  const name = document.getElementById('newName').value.trim();
+  const phone = document.getElementById('newPhone').value.trim();
+  if (!name || !phone) { showToast('Escribe nombre y teléfono'); return; }
+  contacts.push({ name, phone, alias: [name.toLowerCase()] });
+  saveContacts();
+  renderContacts();
+  document.getElementById('newName').value = '';
+  document.getElementById('newPhone').value = '';
+  showToast(`✅ ${name} añadido`);
+}
+
+// ─── TTS ──────────────────────────────────────────────────────────────────────
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'es-ES'; u.rate = 1.05;
+  window.speechSynthesis.speak(u);
+}
+
+// ─── UI helpers ───────────────────────────────────────────────────────────────
+function setStatus(text, active = false) {
+  document.getElementById('statusText').textContent = text;
+  const dot = document.getElementById('statusDot');
+  dot.style.background = active ? 'var(--accent)' : 'var(--green)';
+  dot.style.boxShadow = active ? '0 0 8px var(--accent)' : '0 0 8px var(--green)';
+}
+
+let toastTimeout;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+document.getElementById('newPhone').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addContact();
+});
+
+renderContacts();
+speak('AutoVoz listo. Pulsa el micrófono para llamar.');
+</script>
+</body>
+</html>
